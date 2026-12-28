@@ -4,7 +4,7 @@
 
 # Dual-horizon RSI paper trader
 
-A deterministic, long-only hourly paper trader for the make.fun challenge. Independent Wilder RSI(7) and Cutler RSI(14) hysteresis books select assets; their union receives equal target weights capped at 25% per asset. Rebalancing uses actual positions, a 3%-of-equity tolerance and a shared cash budget. See STRATEGY.md for the complete rules and local results.
+A deterministic, long-only hourly paper trader for the make.fun challenge. Independent Wilder RSI(7) and Cutler RSI(14) hysteresis books select assets; their union receives equal target weights with a breadth-conditioned cap: 15% of equity for a lone active symbol, or at most 25% per symbol when multiple symbols are active. Rebalancing uses actual positions, a 3%-of-equity tolerance and a shared cash budget. See STRATEGY.md for the complete rules and validation results.
 
 ## Run
 

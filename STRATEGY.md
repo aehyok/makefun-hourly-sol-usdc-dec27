@@ -12,9 +12,18 @@ Both books and histories update during warm-up and while equity is zero. No orde
 
 ## Sizing
 
-The active universe is the union of both books; an overlapping symbol counts only once. With k active symbols, each receives min(2500, floor(9900 / k)) basis points of current equity. With no active symbols, every target is zero. Inactive assets always target zero.
+The active universe is the union of both books; an overlapping symbol counts only once. Target weights depend on this union's breadth, not the number of books holding a symbol:
+
+- With no active symbols, every target is zero.
+- With exactly one active symbol, its target is capped at 1500 bps (15% of current equity).
+- With two or more active symbols, each receives min(2500, floor(9900 / k)) bps of current equity, where k is the active-symbol count.
+- Inactive assets always target zero.
+
+The breadth-conditioned single-asset cap reduces idiosyncratic falling-knife exposure. Multiple active symbols are treated as a broader-market flush signal and retain the original 2500 bps per-symbol ceiling. This is a causal sizing heuristic, not proof of a market-wide flush. Membership in both books for one symbol still counts as only one active symbol.
 
 Targets are equity * weight_bps / 10000, rounded down to integer quote units. The strategy is long-only, uses no leverage, and targets no more than 25% per asset. Aggregate target exposure never exceeds 99%; with few active symbols, the per-asset cap leaves more cash idle.
+
+The 15% solo cap is a target, not an instantaneous hard limit on marked position value: the unchanged 3%-of-equity rebalance tolerance and next-bar fills still apply. Signals, warm-up handling, tolerance, cash budgeting, and execution are otherwise unchanged.
 
 ## Rebalancing and execution
 
@@ -38,7 +47,29 @@ main.ts imports only the repository's vendored SDK. It reads no clock, environme
 
 LICENSE, .makefun/owner.json and vendor/makefun-bars.ts were not modified. No commits, pushes, network calls or secret additions were made. All strategy code was authored for this entry; no other entry repository was read.
 
-## Local grading
+## User-reported out-of-sample robustness validation
+
+The entrant supplied a robustness pass comparing the original uniform 2500 bps ceiling with the breadth-conditioned 1500 bps solo cap. It covered 33 rolling 72-hour windows, cold-start halves and thirds, 2x/3x fee stress, leave-one-asset-out (LOAO), and 50 block-bootstrap 72-hour paths. Reported results are below; these figures were not independently rerun during this cap revision.
+
+| Validation metric | Original cap | Breadth-conditioned solo cap |
+| --- | --- | --- |
+| Full development PnL, USDC (in-memory) | +713 | +734 |
+| PnL at 2x fees, USDC | +599 | +625 |
+| PnL at 3x fees, USDC | +487 | +516 |
+| Rolling 72h mean PnL, USDC (33 windows) | +148 | +158 |
+| Rolling 72h worst PnL, USDC | -102 | -72 |
+| Rolling 72h positive-window rate | 76% | 82% |
+| LOAO mean PnL, USDC | +623 | +628 |
+| Block-bootstrap mean PnL, USDC (50 paths) | -177 | -170 |
+| Block-bootstrap positive-path rate | 34% | 36% |
+
+The entrant reported a 100% rolling-window guardrail pass rate for the revised design and improvement across a broad, flat solo-cap plateau from 1000 to 2000 bps, rather than a narrow optimum. No separate numeric results were supplied for the cold-start halves or thirds. The chosen 1500 bps solo cap is fixed in code and does not inspect a window's dates, future bars, or evaluation outcomes.
+
+These are user-reported research results, not a new official grade, and their in-memory baseline differs from the historical kit grade below. Rolling windows can overlap, and bootstrap paths are synthetic; they do not guarantee independent or future performance. Bootstrap mean PnL remains negative and its positive-path rate remains below half despite the improvement.
+
+## Historical local grading (before the breadth-conditioned cap)
+
+The following grades and action-log hash describe the original uniform-cap strategy before the breadth-conditioned cap was added. They are retained as historical records, not current-strategy performance claims. No new local performance grade was run for this cap revision.
 
 From the unpacked kit, the two runs used:
 
@@ -76,4 +107,4 @@ The process driver ran under local Node v24.20.0. The grader reported a server-g
 
 Ten additional synthetic stdin/stdout protocol checks passed: Wilder seeding, the zero-loss convention, warm-up suppression with retained history, union sizing, sell-first cash scaling, dropping sub-minimum scaled buys, proportional sells, the equity deadband, zero-equity history updates, and independent Cutler holding/exiting after Wilder exits. These fixtures test behavior; they are not market-performance results.
 
-Development results do not guarantee the unseen final window's PnL, trade count, drawdown, or guardrail compliance. The robustness research described in the task motivated this fixed design; it was not rerun or used to tune parameters in this build. This is a paper-trading entry, not live execution or investment advice.
+Development and user-reported robustness results do not guarantee the unseen final window's PnL, trade count, drawdown, or guardrail compliance. The breadth-conditioned cap implements the fixed 1500 bps setting requested after the entrant's robustness research; that research was not rerun in this revision. This is a paper-trading entry, not live execution or investment advice.

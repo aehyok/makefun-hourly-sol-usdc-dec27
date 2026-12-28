@@ -75,7 +75,9 @@ await runBars({
 
     // Union membership counts an asset once, even when both books want to hold it.
     const active = new Set([...wHeld, ...cHeld]);
-    const weightBps = active.size === 0 ? 0 : Math.min(2500, Math.floor(9900 / active.size));
+    // Reduce lone-token exposure; retain the broader-flush cap when multiple symbols are active.
+    const perSymbolCapBps = active.size === 1 ? 1500 : 2500;
+    const weightBps = active.size === 0 ? 0 : Math.min(perSymbolCapBps, Math.floor(9900 / active.size));
     const tolerance = state.equity * 3n / 100n;
     const sells: OrderInput[] = [];
     const requestedBuys: { symbol: string; amount: bigint }[] = [];
